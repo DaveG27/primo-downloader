@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.primo.downloader'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.primo.downloader'
+        minSdk 22          // Fire OS 5+
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName rootProject.file('version.txt').text.trim()
+        buildConfigField 'String', 'API', '"https://primo-downloader.vercel.app"'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        primo {
+            storeFile file('primodl.jks')
+            storePassword System.getenv('SIGNING_PASSWORD')
+            keyAlias 'primodl'
+            keyPassword System.getenv('SIGNING_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.primo
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

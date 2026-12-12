@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PRIMO Downloader</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#121828; --card:#151b2e; --card2:#1b2238; --line:#26304a; --text:#fff; --muted:#9aa4b2; --accent:#55b2f2; --bad:#ff6b6b; --good:#4cd18a; --gold:#ffc94d; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, Roboto, sans-serif; overflow:hidden; user-select:none; }
+  #app { display:flex; height:100%; }
+
+  /* Side rail */
+  nav { width:230px; flex:none; background:linear-gradient(180deg,#1d2340,#121828); padding:22px 12px; display:flex; flex-direction:column; gap:6px; }
+  .brand { display:flex; align-items:center; gap:10px; padding:0 8px 22px; }
+  .brand img { width:46px; height:46px; }
+  .brand b { font-size:20px; letter-spacing:.5px; display:block; line-height:1.1; }
+  .brand span { color:var(--accent); font-size:14px; font-weight:700; }
+  .nav { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px; color:var(--muted); font-size:17px; font-weight:600; border:2px solid transparent; cursor:pointer; position:relative; }
+  .nav svg { width:22px; height:22px; flex:none; }
+  .nav.on { color:var(--text); background:rgba(85,178,242,.12); }
+  .nav .dot { position:absolute; right:12px; width:9px; height:9px; border-radius:50%; background:var(--accent); display:none; }
+  .nav.busy .dot { display:block; }
+  nav .ver { margin-top:auto; color:#5d6880; font-size:12px; padding:0 10px; }
+
+  main { flex:1; min-width:0; overflow-y:auto; padding:28px 34px 40px; scroll-behavior:smooth; }
+  section { display:none; }
+  section.on { display:block; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--muted); margin:0 0 20px; font-size:15px; }
+
+  /* Focus ring for TV remotes */
+  .f { outline:none; }
+  .f:focus, .f.kf { border-color:var(--accent) !important; box-shadow:0 0 0 3px rgba(85,178,242,.25); }
+  .nav.f:focus { color:var(--text); background:rgba(85,178,242,.18); }
+
+  /* Home */
+  .homegrid { display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap; }
+  .entry { flex:1; min-width:280px; max-width:620px; }
+  .display { display:flex; align-items:center; gap:10px; background:#0e1322; border:2px solid var(--line); border-radius:14px; padding:0 16px; height:72px; margin-bottom:14px; }
+  .display input { flex:1; min-width:0; background:transparent; border:0; color:var(--text); font-size:30px; letter-spacing:2px; outline:none; font-weight:600; }
+  .display input::placeholder { color:#4d5874; font-weight:500; letter-spacing:0; font-size:22px; }
+  .pad { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .key { height:62px; border-radius:12px; background:var(--card2); border:2px solid var(--line); color:var(--text); font-size:24px; font-weight:600; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .key.small { font-size:16px; }
+  .key.go { background:var(--accent); color:#06121f; border-color:var(--accent); font-size:20px; font-weight:800; }
+  .key.go:focus, .key.go.kf { box-shadow:0 0 0 4px #fff; }
+  .status { min-height:26px; margin-top:14px; color:var(--muted); font-size:15px; }
+  .status.err { color:var(--bad); }
+  .side { width:300px; flex:none; }
+  .tip { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; color:var(--muted); font-size:14px; margin-bottom:14px; }
+  .tip b { color:var(--text); }
+  .tip .big { color:var(--accent); font-weight:700; word-break:break-all; }
+
+  /* Lists */
+  .list { display:flex; flex-direction:column; gap:10px; }
+  .row { display:flex; align-items:center; gap:12px; background:var(--card); border:2px solid var(--line); border-radius:12px; padding:12px 14px; min-height:64px; }
+  .row .main { flex:1; min-width:0; cursor:pointer; }
+  .row .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .s { color:var(--muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ic { width:40px; height:40px; border-radius:10px; background:var(--card2); display:flex; align-items:center; justify-content:center; flex:none; color:var(--accent); font-weight:800; font-size:13px; }
+  .btn { padding:0 16px; height:42px; border-radius:10px; border:2px solid var(--line); background:var(--card2); color:var(--text); font-size:15px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; flex:none; white-space:nowrap; }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:#06121f; }
+  .btn.pri:focus, .btn.pri.kf { box-shadow:0 0 0 4px #fff; }
+  .btn.bad { color:var(--bad); }
+  .btn.star { color:var(--gold); }
+  .empty { color:var(--muted); padding:30px 0; text-align:center; }
+  .toolbar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center; }
+  .toolbar .grow { flex:1; }
+
+  /* Downloads */
+  .bar { height:8px; border-radius:4px; background:#0e1322; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; background:var(--accent); width:0; transition:width .25s; }
+  .bar.ind i { width:35% !important; animation:slide 1.1s infinite linear; }
+  @keyframes slide { from { margin-left:-35%; } to { margin-left:100%; } }
+
+  /* Settings */
+  .set { display:flex; align-items:center; gap:14px; background:var(--card); border:2px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; cursor:pointer; }
+  .set .main { flex:1; }
+  .sw { width:54px; height:30px; border-radius:15px; background:#2a3350; position:relative; flex:none; transition:.2s; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:.2s; }
+  .sw.on { background:var(--accent); }
+  .sw.on::after { left:27px; }
+  .field { width:100%; height:46px; border-radius:10px; border:2px solid var(--line); background:#0e1322; color:var(--text); font-size:16px; padding:0 12px; outline:none; }
+
+  /* Phones */
+  @media (max-width: 760px) {
+    #app { flex-direction:column-reverse; }
+    nav { width:100%; flex-direction:row; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); gap:0; justify-content:space-around; background:#121828; border-top:1px solid var(--line); }
+    .brand, nav .ver { display:none; }
+    .nav { flex-direction:column; gap:3px; font-size:11px; padding:6px 4px; flex:1; border-radius:10px; }
+    .nav .dot { right:calc(50% - 18px); top:4px; }
+    main { padding:18px 14px 24px; }
+    h1 { font-size:22px; }
+    .side { width:100%; }
+    .display { height:62px; }
+    .display input { font-size:26px; }
+    .key { height:58px; }
+    .row { flex-wrap:wrap; }
+    .row .main { flex-basis:60%; }
+  }
+  .hide { display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <nav id="nav">
+    <div class="brand"><img src="logo.png" alt=""><div><b>PRIMO</b><span>Downloader</span></div></div>
+    <div class="nav f on" tabindex="0" data-page="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home<i class="dot"></i></div>
+    <div class="nav f" tabindex="0" data-page="browser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Browser<i class="dot"></i></div>
+    <div class="nav f" tabindex="0" data-page="downloads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>Downloads<i class="dot"></i></div>
+    <div class="nav f" tabindex="0" data-page="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg>Files<i class="dot"></i></div>
+    <div class="nav f" tabindex="0" data-page="favs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4l-5.5 2.9 1-6.2L3 9.7l6.2-.9z"/></svg>Favourites<i class="dot"></i></div>
+    <div class="nav f" tabindex="0" data-page="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History<i class="dot"></i></div>
+    <div class="nav f" tabindex="0" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings<i class="dot"></i></div>
+    <div class="ver" id="ver"></div>
+  </nav>
+
+  <main id="main">
+    <!-- HOME -->
+    <section id="home" class="on">
+      <h1>Enter a code or web address</h1>
+      <p class="sub">Codes from <b id="site1"></b> download straight away.</p>
+      <div class="homegrid">
+        <div class="entry">
+          <div class="display f" id="displayWrap" tabindex="-1">
+            <input id="entry" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code or https://…" inputmode="none">
+          </div>
+          <div class="pad" id="pad">
+            <div class="key f" tabindex="0" data-k="1">1</div><div class="key f" tabindex="0" data-k="2">2</div><div class="key f" tabindex="0" data-k="3">3</div><div class="key f small" tabindex="0" data-k="del">⌫ Delete</div>
+            <div class="key f" tabindex="0" data-k="4">4</div><div class="key f" tabindex="0" data-k="5">5</div><div class="key f" tabindex="0" data-k="6">6</div><div class="key f small" tabindex="0" data-k="clear">Clear</div>
+            <div class="key f" tabindex="0" data-k="7">7</div><div class="key f" tabindex="0" data-k="8">8</div><div class="key f" tabindex="0" data-k="9">9</div><div class="key f small" tabindex="0" data-k="kbd">⌨ Keyboard</div>
+            <div class="key f small" tabindex="0" data-k="fav">☆ Save</div><div class="key f" tabindex="0" data-k="0">0</div><div class="key f" tabindex="0" data-k=".">.</div><div class="key f go" tabindex="0" data-k="go">Go</div>
+          </div>
+          <div class="status" id="status"></div>
+        </div>
+        <div class="side">
+          <div class="tip"><b>Make your own codes</b><br>Go to <span class="big" id="site2"></span> on any phone or computer, paste a link and get a number to type in here.</div>
+          <div class="tip"><b>Tip</b><br>Use the number buttons on your remote to type a code quickly, then press OK on <b>Go</b>.</div>
+          <div class="tip" id="spaceTip"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BROWSER -->
+    <section id="browser">
+      <h1>Browser</h1>
+      <p class="sub">Browse the web and download files. On a TV remote, use the arrows to move the pointer and OK to click. Press ☰ Menu for the address bar.</p>
+      <div class="display f" tabindex="-1" style="max-width:720px">
+        <input id="browseUrl" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search or type a web address">
+      </div>
+      <div class="toolbar">
+        <div class="btn pri f" tabindex="0" id="browseGo">Open</div>
+        <div class="btn f" tabindex="0" id="browseHome">Open home page</div>
+        <div class="btn f" tabindex="0" id="browseGoogle">Google</div>
+      </div>
+    </section>
+
+    <!-- DOWNLOADS -->
+    <section id="downloads">
+      <h1>Downloads</h1>
+      <p class="sub">Files downloading now and just finished.</p>
+      <div class="list" id="jobList"></div>
+    </section>
+
+    <!-- FILES -->
+    <section id="files">
+      <h1>Files</h1>
+      <p class="sub" id="filesSub">Everything you've downloaded.</p>
+      <div class="list" id="fileList"></div>
+    </section>
+
+    <!-- FAVOURITES -->
+    <section id="favs">
+      <h1>Favourites</h1>
+      <p class="sub">Codes and sites you've saved. Save one with ☆ on Home or in the browser.</p>
+      <div class="list" id="favList"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="history">
+      <h1>History</h1>
+      <div class="toolbar"><p class="sub grow" style="margin:0">Codes and links you've entered.</p><div class="btn bad f" tabindex="0" id="clearHist">Clear all</div></div>
+      <div class="list" id="histList"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings">
+      <h1>Settings</h1>
+      <p class="sub">&nbsp;</p>
+      <div class="set f" tabindex="0" data-set="autoInstall"><div class="main"><div class="t"><b>Install apps automatically</b></div><div class="s" style="color:var(--muted);font-size:14px">Start installing as soon as an APK finishes downloading</div></div><div class="sw"></div></div>
+      <div class="set f" tabindex="0" data-set="deleteAfter"><div class="main"><div class="t"><b>Delete APK after installing</b></div><div class="s" style="color:var(--muted);font-size:14px">Frees up space on your device</div></div><div class="sw"></div></div>
+      <div class="set" style="cursor:default; flex-wrap:wrap"><div class="main" style="flex-basis:100%"><b>Browser home page</b></div>
+        <input class="field f" id="homePage" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1">
+        <div class="btn pri f" tabindex="0" id="saveHome">Save</div></div>
+      <div class="set f" tabindex="0" id="checkUpd"><div class="main"><b>Check for updates</b><div style="color:var(--muted);font-size:14px" id="verLine"></div></div><div>›</div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  const P = window.Primo || {
+    // Preview stand-in when opened outside the app
+    go(){}, openBrowser(){}, isTv(){return false}, version(){return 'preview'}, site(){return 'primo-downloader.vercel.app'},
+    favs(){return '[]'}, history(){return '[]'}, addFav(){}, removeFav(){}, removeHistory(){}, clearHistory(){},
+    settings(){return '{"autoInstall":true,"deleteAfter":true,"homePage":"https://www.google.com"}'}, set(){},
+    jobs(){return '[]'}, cancel(){}, dismiss(){}, files(){return '[]'}, freeSpace(){return '0'}, install(){}, delete(){return true},
+    checkUpdate(){}, exit(){}
+  };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const J = (s, d) => { try { return JSON.parse(s); } catch (e) { return d; } };
+  const TV = P.isTv();
+  const site = P.site();
+  $('site1').textContent = site; $('site2').textContent = site;
+  $('ver').textContent = 'v' + P.version();
+  $('verLine').textContent = 'You have ' + P.version();
+
+  function size(b) {
+    if (!(b >= 0)) return '';
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(0) + ' KB';
+    if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+    return (b / 1073741824).toFixed(2) + ' GB';
+  }
+  function when(t) {
+    const d = new Date(t), now = new Date();
+    const time = d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+    if (d.toDateString() === now.toDateString()) return 'Today ' + time;
+    return d.toLocaleDateString([], { day:'numeric', month:'short' }) + ' ' + time;
+  }
+
+  // ---------- Pages ----------
+  let page = 'home';
+  function show(p, focus) {
+    page = p;
+    document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === p));
+    document.querySelectorAll('.nav').forEach((n) => n.classList.toggle('on', n.dataset.page === p));
+    render(p);
+    $('main').scrollTop = 0;
+    if (focus) {
+      const first = $(p).querySelector('.f');
+      if (first) first.focus();
+    }
+  }
+  function render(p) {
+    if (p === 'downloads') renderJobs();
+    if (p === 'files') renderFiles();
+    if (p === 'favs') renderFavs();
+    if (p === 'history') renderHistory();
+    if (p === 'settings') renderSettings();
+    if (p === 'home') $('spaceTip').innerHTML = '<b>Free space</b><br>' + size(+P.freeSpace()) + ' available for downloads';
+  }
+  document.querySelectorAll('.nav').forEach((n) => n.addEventListener('click', () => show(n.dataset.page, false)));
+
+  // ---------- Home ----------
+  const entry = $('entry');
+  if (!TV) entry.removeAttribute('inputmode'); // phones get the normal keyboard
+  function setStatus(msg, bad) { const s = $('status'); s.textContent = msg || ''; s.classList.toggle('err', !!bad); }
+  function go(v) {
+    v = (v == null ? entry.value : v).trim();
+    if (!v) { setStatus('Type a code or web address first', true); return; }
+    setStatus('Working…');
+    P.go(v);
+  }
+  function press(k) {
+    if (k === 'del') entry.value = entry.value.slice(0, -1);
+    else if (k === 'clear') entry.value = '';
+    else if (k === 'go') return go();
+    else if (k === 'kbd') { entry.setAttribute('inputmode', 'url'); entry.focus(); return; }
+    else if (k === 'fav') {
+      const v = entry.value.trim();
+      if (!v) { setStatus('Type a code or address, then press Save', true); return; }
+      P.addFav(v, /^\d{4,8}$/.test(v) ? 'Code ' + v : v, ''); setStatus('Saved to favourites');
+      return;
+    }
+    else entry.value += k;
+    setStatus('');
+  }
+  document.querySelectorAll('.key').forEach((k) => k.addEventListener('click', () => press(k.dataset.k)));
+  entry.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); entry.blur(); go(); } });
+  entry.addEventListener('blur', () => { if (TV) entry.setAttribute('inputmode', 'none'); });
+
+  // ---------- Browser ----------
+  function openTyped() {
+    const v = $('browseUrl').value.trim();
+    if (!v) { P.openBrowser(''); return; }
+    const looksUrl = /^[a-z]+:\/\//i.test(v) || (/\.[a-z]{2,}/i.test(v) && !/\s/.test(v));
+    P.openBrowser(looksUrl ? v : 'https://www.google.com/search?q=' + encodeURIComponent(v));
+  }
+  $('browseGo').addEventListener('click', openTyped);
+  $('browseUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openTyped(); } });
+  $('browseHome').addEventListener('click', () => P.openBrowser(''));
+  $('browseGoogle').addEventListener('click', () => P.openBrowser('https://www.google.com'));
+
+  // ---------- Downloads ----------
+  let jobs = J(P.jobs(), []);
+  function renderJobs() {
+    const L = $('jobList');
+    const busy = jobs.some((j) => j.state === 'downloading');
+    document.querySelector('.nav[data-page="downloads"]').classList.toggle('busy', busy);
+    if (page !== 'downloads') return;
+    const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+    if (!jobs.length) { L.innerHTML = '<div class="empty">Nothing downloading. Enter a code on Home to start.</div>'; return; }
+    L.innerHTML = jobs.map((j) => {
+      const pct = j.total > 0 ? Math.min(100, Math.round(j.done * 100 / j.total)) : 0;
+      let info, btns;
+      if (j.state === 'downloading') {
+        info = (j.total > 0 ? pct + '% · ' + size(j.done) + ' of ' + size(j.total) : size(j.done) + ' downloaded');
+        btns = '<div class="btn bad f" tabindex="0" data-key="c' + j.id + '" data-act="cancel" data-id="' + j.id + '">Cancel</div>';
+      } else if (j.state === 'done') {
+        info = 'Finished · ' + size(j.total);
+        btns = (j.apk ? '<div class="btn pri f" tabindex="0" data-key="i' + j.id + '" data-act="install" data-name="' + esc(j.name) + '">Install</div>' : '') +
+               '<div class="btn bad f" tabindex="0" data-key="d' + j.id + '" data-act="delete" data-name="' + esc(j.name) + '" data-id="' + j.id + '">Delete</div>' +
+               '<div class="btn f" tabindex="0" data-key="x' + j.id + '" data-act="dismiss" data-id="' + j.id + '">Done</div>';
+      } else {
+        info = '<span style="color:var(--bad)">Failed: ' + esc(j.error) + '</span>';
+        btns = '<div class="btn f" tabindex="0" data-key="x' + j.id + '" data-act="dismiss" data-id="' + j.id + '">Close</div>';
+      }
+      return '<div class="row"><div class="ic">' + (j.apk ? 'APK' : 'FILE') + '</div><div class="main"><div class="t">' + esc(j.title || j.name) + '</div>' +
+        '<div class="s">' + (j.title ? esc(j.name) + ' · ' : '') + info + '</div>' +
+        (j.state === 'downloading' ? '<div class="bar' + (j.total > 0 ? '' : ' ind') + '"><i style="width:' + pct + '%"></i></div>' : '') +
+        '</div>' + btns + '</div>';
+    }).join('');
+    const back = had && L.querySelector('[data-key="' + had + '"]');
+    if (back) back.focus();
+    else if (had || document.activeElement === document.body) { const f = L.querySelector('.f'); if (f) f.focus(); }
+  }
+  $('jobList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'cancel') P.cancel(+b.dataset.id);
+    if (a === 'install') P.install(b.dataset.name);
+    if (a === 'delete') { P.delete(b.dataset.name); }
+    if (a === 'dismiss') P.dismiss(+b.dataset.id);
+  });
+
+  // ---------- Files ----------
+  function renderFiles() {
+    const fs = J(P.files(), []);
+    const L = $('fileList');
+    const total = fs.reduce((a, f) => a + f.size, 0);
+    $('filesSub').textContent = fs.length ? fs.length + ' file' + (fs.length > 1 ? 's' : '') + ' · ' + size(total) + ' used · ' + size(+P.freeSpace()) + ' free' : 'Everything you\'ve downloaded.';
+    if (!fs.length) { L.innerHTML = '<div class="empty">No files yet.</div>'; return; }
+    L.innerHTML = fs.map((f) =>
+      '<div class="row"><div class="ic">' + (f.apk ? 'APK' : esc((f.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase())) + '</div>' +
+      '<div class="main"><div class="t">' + esc(f.name) + '</div><div class="s">' + size(f.size) + ' · ' + when(f.time) + '</div></div>' +
+      (f.apk ? '<div class="btn pri f" tabindex="0" data-act="install" data-name="' + esc(f.name) + '">Install</div>' : '') +
+      '<div class="btn bad f" tabindex="0" data-act="delete" data-name="' + esc(f.name) + '">Delete</div></div>').join('');
+  }
+  let confirmDel = null;
+  $('fileList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'install') P.install(b.dataset.name);
+    if (b.dataset.act === 'delete') {
+      if (confirmDel !== b) { confirmDel = b; b.textContent = 'Sure?'; setTimeout(() => { if (confirmDel === b) { b.textContent = 'Delete'; confirmDel = null; } }, 3000); return; }
+      confirmDel = null;
+      const row = b.closest('.row'); const next = row.nextElementSibling || row.previousElementSibling;
+      P.delete(b.dataset.name); renderFiles();
+      const f = next && $('fileList').querySelector('.f'); if (f) f.focus(); else document.querySelector('.nav[data-page="files"]').focus();
+    }
+  });
+
+  // ---------- Favourites & History ----------
+  function itemRow(it, kind) {
+    const isCode = /^\d{4,8}$/.test(it.value);
+    const title = it.title || it.value;
+    const subtitle = isCode ? ('Code ' + it.value + (it.url ? ' · ' + it.url : '')) : it.value;
+    const isFav = kind === 'fav' || favSet.has(it.value);
+    return '<div class="row"><div class="ic">' + (isCode ? '#' : 'WWW') + '</div>' +
+      '<div class="main f" tabindex="0" data-act="open" data-v="' + esc(it.value) + '" style="border-radius:8px;border:2px solid transparent;padding:2px 6px"><div class="t">' + esc(title) + '</div><div class="s">' + esc(subtitle) + (kind === 'hist' ? ' · ' + when(it.time) : '') + '</div></div>' +
+      (kind === 'hist' ? '<div class="btn star f" tabindex="0" data-act="fav" data-v="' + esc(it.value) + '" data-t="' + esc(it.title) + '" data-u="' + esc(it.url) + '">' + (isFav ? '★' : '☆') + '</div>' : '') +
+      '<div class="btn bad f" tabindex="0" data-act="' + (kind === 'fav' ? 'unfav' : 'unhist') + '" data-v="' + esc(it.value) + '">Remove</div></div>';
+  }
+  let favSet = new Set();
+  function renderFavs() {
+    const a = J(P.favs(), []); favSet = new Set(a.map((x) => x.value));
+    $('favList').innerHTML = a.length ? a.map((x) => itemRow(x, 'fav')).join('') : '<div class="empty">No favourites yet.</div>';
+  }
+  function renderHistory() {
+    favSet = new Set(J(P.favs(), []).map((x) => x.value));
+    const a = J(P.history(), []);
+    $('histList').innerHTML = a.length ? a.map((x) => itemRow(x, 'hist')).join('') : '<div class="empty">Nothing here yet.</div>';
+  }
+  function listClick(e) {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const v = b.dataset.v, a = b.dataset.act;
+    const keepFocus = () => { const fs = [...document.querySelectorAll('#' + page + ' .f')]; return fs.indexOf(b); };
+    const idx = keepFocus();
+    if (a === 'open') { show('home'); entry.value = v; go(v); return; }
+    if (a === 'fav') { if (favSet.has(v)) P.removeFav(v); else P.addFav(v, b.dataset.t, b.dataset.u); }
+    if (a === 'unfav') P.removeFav(v);
+    if (a === 'unhist') P.removeHistory(v);
+    render(page);
+    const fs = [...document.querySelectorAll('#' + page + ' .f')];
+    const f = fs[Math.min(idx, fs.length - 1)];
+    if (f) f.focus(); else document.querySelector('.nav[data-page="' + page + '"]').focus();
+  }
+  $('favList').addEventListener('click', listClick);
+  $('histList').addEventListener('click', listClick);
+  $('clearHist').addEventListener('click', () => {
+    const b = $('clearHist');
+    if (b.textContent !== 'Sure?') { b.textContent = 'Sure?'; setTimeout(() => b.textContent = 'Clear all', 3000); return; }
+    b.textContent = 'Clear all'; P.clearHistory(); renderHistory();
+  });
+
+  // ---------- Settings ----------
+  function renderSettings() {
+    const s = J(P.settings(), {});
+    document.querySelectorAll('[data-set]').forEach((el) => el.querySelector('.sw').classList.toggle('on', !!s[el.dataset.set]));
+    $('homePage').value = s.homePage || '';
+  }
+  document.querySelectorAll('[data-set]').forEach((el) => el.addEventListener('click', () => {
+    const on = !el.querySelector('.sw').classList.contains('on');
+    P.set(el.dataset.set, String(on)); renderSettings();
+  }));
+  $('saveHome').addEventListener('click', () => { P.set('homePage', $('homePage').value); renderSettings(); $('saveHome').textContent = 'Saved'; setTimeout(() => $('saveHome').textContent = 'Save', 1500); });
+  $('checkUpd').addEventListener('click', () => P.checkUpdate());
+
+  // ---------- From the app ----------
+  window.onNative = function (ev, data) {
+    if (ev === 'status') setStatus(data);
+    else if (ev === 'error') { setStatus(data, true); if (page !== 'home') show('home'); }
+    else if (ev === 'jobs') { jobs = data; renderJobs(); if (page === 'files') renderFiles(); }
+    else if (ev === 'showDownloads') { jobs = J(P.jobs(), []); show('downloads', true); }
+    else if (ev === 'resume') render(page);
+  };
+  window.onBack = function () {
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT') { a.blur(); return true; }
+    if (page !== 'home') { show('home'); document.querySelector('.nav[data-page="home"]').focus(); return true; }
+    return false;
+  };
+
+  // ---------- TV remote: arrow keys move between buttons ----------
+  function focusables() {
+    return [...document.querySelectorAll('.f, #entry, #browseUrl')].filter((el) => {
+      if (el.closest('section') && !el.closest('section').classList.contains('on')) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && el.tabIndex !== -1;
+    });
+  }
+  function move(dir) {
+    const cur = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    const all = focusables();
+    if (!cur) { const f = document.querySelector('.nav.on'); if (f) f.focus(); return; }
+    const c = cur.getBoundingClientRect();
+    const cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+    let best = null, bestScore = Infinity;
+    for (const el of all) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      let along, across;
+      if (dir === 'left') { if (r.right > c.left + 2) continue; along = c.left - r.right; across = Math.abs(y - cy); }
+      if (dir === 'right') { if (r.left < c.right - 2) continue; along = r.left - c.right; across = Math.abs(y - cy); }
+      if (dir === 'up') { if (r.bottom > c.top + 2) continue; along = c.top - r.bottom; across = Math.abs(x - cx); }
+      if (dir === 'down') { if (r.top < c.bottom - 2) continue; along = r.top - c.bottom; across = Math.abs(x - cx); }
+      // Moving left/right should prefer things on the same row.
+      const overlap = (dir === 'left' || dir === 'right') ? (r.bottom > c.top && r.top < c.bottom) : (r.right > c.left && r.left < c.right);
+      const score = along + across * (overlap ? 0.3 : 2.5) + (overlap ? 0 : 400);
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) {
+      best.focus();
+      best.scrollIntoView({ block: 'nearest' });
+      if (best.classList.contains('nav') && best.dataset.page !== page && best.dataset.page !== 'browser') show(best.dataset.page);
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    const a = document.activeElement;
+    const typing = a && a.tagName === 'INPUT' && a.getAttribute('inputmode') !== 'none';
+    const dirs = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+    if (dirs[e.key]) {
+      if (typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+      e.preventDefault(); move(dirs[e.key]); return;
+    }
+    if (e.key === 'Enter' && a && a.classList.contains('f') && a.tagName !== 'INPUT') {
+      e.preventDefault(); a.click(); return;
+    }
+    // Number buttons on the remote type into the code box from anywhere on Home.
+    if (page === 'home' && /^[0-9]$/.test(e.key) && !typing) {
+      e.preventDefault(); entry.value += e.key; setStatus('');
+      const g = document.querySelector('.key.go'); if (g && TV) g.focus();
+    }
+    if (page === 'home' && e.key === 'Backspace' && !typing) { e.preventDefault(); press('del'); }
+  });
+  // On TVs the code box itself isn't a stop for the arrows; the keypad is.
+  if (TV) { entry.tabIndex = -1; entry.readOnly = false; }
+  // Tapping the box on a phone shows the keyboard.
+  $('displayWrap').addEventListener('click', () => { if (!TV) entry.focus(); });
+
+  show('home');
+  setTimeout(() => { const k = document.querySelector('.key[data-k="1"]'); if (TV && k) k.focus(); }, 50);
+})();
+</script>
+</body>
+</html>

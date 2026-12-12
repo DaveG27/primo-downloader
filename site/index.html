@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRIMO Downloader</title>
+<link rel="icon" href="https://raw.githubusercontent.com/DaveG27/primo-tv/main/web/src/logo.png">
+<meta name="theme-color" content="#1d2340">
+<style>
+  :root { --bg:#0b0f17; --card:#151b2e; --line:#26304a; --text:#fff; --muted:#9aa4b2; --accent:#55b2f2; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background: radial-gradient(1200px 600px at 50% -200px, #1d2340, var(--bg)); color:var(--text);
+         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display:flex; flex-direction:column; align-items:center; padding:28px 16px 48px; }
+  header { display:flex; align-items:center; gap:14px; margin-bottom:26px; }
+  header img { width:64px; height:64px; }
+  header h1 { margin:0; font-size:28px; letter-spacing:.5px; font-weight:800; }
+  header h1 span { color:var(--accent); font-weight:700; }
+  .card { width:100%; max-width:520px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; margin-bottom:18px; }
+  h2 { margin:0 0 4px; font-size:19px; }
+  p.sub { margin:0 0 16px; color:var(--muted); font-size:14px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 6px; }
+  input { width:100%; padding:13px 14px; border-radius:10px; border:1px solid var(--line); background:#0e1322; color:var(--text); font-size:16px; outline:none; }
+  input:focus { border-color:var(--accent); }
+  button { margin-top:16px; width:100%; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#06121f; font-weight:700; font-size:16px; cursor:pointer; }
+  button:disabled { opacity:.6; }
+  .row { display:flex; gap:10px; }
+  .row input { flex:1; font-size:22px; letter-spacing:4px; text-align:center; }
+  .row button { width:auto; margin:0; padding:0 22px; }
+  .err { color:var(--bad); font-size:14px; margin-top:10px; min-height:1px; }
+  .result { display:none; text-align:center; }
+  .code { font-size:56px; font-weight:800; letter-spacing:8px; color:var(--accent); margin:6px 0; font-variant-numeric: tabular-nums; }
+  .small { color:var(--muted); font-size:13px; word-break:break-all; }
+  .links { display:flex; gap:10px; margin-top:14px; }
+  .links button { margin:0; background:#222b44; color:var(--text); font-weight:600; font-size:14px; }
+  .hp { position:absolute; left:-9999px; }
+  footer { color:var(--muted); font-size:13px; text-align:center; max-width:520px; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://raw.githubusercontent.com/DaveG27/primo-tv/main/web/src/logo.png" alt="">
+  <h1>PRIMO <span>Downloader</span></h1>
+</header>
+
+<div class="card" id="makeCard">
+  <h2>Make a code</h2>
+  <p class="sub">Turn any link — an APK, a file or a web page — into a short number code.</p>
+  <form id="make">
+    <label for="url">Link</label>
+    <input id="url" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/app.apk" required>
+    <label for="name">Name (optional)</label>
+    <input id="name" name="name" type="text" maxlength="60" placeholder="e.g. PRIMO TV">
+    <input class="hp" name="website" tabindex="-1" autocomplete="off">
+    <button id="makeBtn" type="submit">Create code</button>
+    <div class="err" id="makeErr"></div>
+  </form>
+  <div class="result" id="result">
+    <p class="sub" style="margin:0">Your code</p>
+    <div class="code" id="codeOut"></div>
+    <div class="small" id="nameOut"></div>
+    <div class="small" id="urlOut"></div>
+    <div class="links">
+      <button type="button" id="copyBtn">Copy link</button>
+      <button type="button" id="againBtn">Make another</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Got a code?</h2>
+  <p class="sub">Type it here, or in the PRIMO Downloader app on your TV.</p>
+  <form id="go">
+    <div class="row">
+      <input id="codeIn" type="text" inputmode="numeric" pattern="\d*" maxlength="8" placeholder="12345" autocomplete="off">
+      <button type="submit">Go</button>
+    </div>
+    <div class="err" id="goErr"></div>
+  </form>
+</div>
+
+<footer>
+  Get the app: in Downloader or a browser on your Fire TV / Android box, go to<br>
+  <a href="/app"><b id="host">primo-downloader.vercel.app</b>/app</a>
+</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('host').textContent = location.host;
+  const missing = new URLSearchParams(location.search).get('missing');
+  if (missing) $('goErr').textContent = 'No link found for code ' + missing;
+
+  $('make').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('makeErr').textContent = '';
+    $('makeBtn').disabled = true;
+    try {
+      const r = await fetch('/api/create', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: $('url').value, name: $('name').value, website: e.target.website.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Something went wrong');
+      $('codeOut').textContent = d.code;
+      $('nameOut').textContent = d.name || '';
+      $('urlOut').textContent = d.url;
+      $('make').style.display = 'none';
+      $('result').style.display = 'block';
+    } catch (err) {
+      $('makeErr').textContent = err.message;
+    } finally {
+      $('makeBtn').disabled = false;
+    }
+  });
+
+  $('copyBtn').addEventListener('click', async () => {
+    const link = location.origin + '/' + $('codeOut').textContent;
+    try { await navigator.clipboard.writeText(link); $('copyBtn').textContent = 'Copied'; }
+    catch { prompt('Copy this link', link); }
+    setTimeout(() => $('copyBtn').textContent = 'Copy link', 1500);
+  });
+  $('againBtn').addEventListener('click', () => {
+    $('make').reset(); $('make').style.display = 'block'; $('result').style.display = 'none'; $('url').focus();
+  });
+
+  $('go').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const c = $('codeIn').value.replace(/\D/g, '');
+    if (c.length < 4) { $('goErr').textContent = 'Codes are 4–8 numbers'; return; }
+    location.href = '/' + c;
+  });
+</script>
+</body>
+</html>

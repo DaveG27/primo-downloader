@@ -1,0 +1,9 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/:code(\\d{4,8})", "destination": "/api/code?code=:code&go=1" }
+  ],
+  "redirects": [
+    { "source": "/app", "destination": "https://github.com/DaveG27/primo-downloader/releases/latest/download/PrimoDownloader.apk", "permanent": false }
+  ]
+}

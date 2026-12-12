@@ -1,0 +1,7 @@
+build/
+.gradle/
+app/build/
+app/primodl.jks
+local.properties
+*.apk
+site/node_modules/

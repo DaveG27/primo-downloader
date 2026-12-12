@@ -1,0 +1,74 @@
+name: Build PRIMO Downloader
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # First run only: make the app's signing key, lock it with SIGNING_PASSWORD and save it in the repo.
+      - name: Make signing key (first build only)
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_PASSWORD" ]; then echo "Missing SIGNING_PASSWORD secret (Settings > Secrets and variables > Actions)"; exit 1; fi
+          if [ ! -f primodl.jks.enc ]; then
+            keytool -genkeypair -keystore new.jks -storetype PKCS12 -alias primodl -keyalg RSA -keysize 4096 -validity 36500 \
+              -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" -dname "CN=PRIMO Downloader, O=PRIMO, C=GB"
+            printf %s "$SIGNING_PASSWORD" | openssl enc -aes-256-cbc -pbkdf2 -iter 300000 -salt -in new.jks -out primodl.jks.enc -pass stdin
+            rm new.jks
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add primodl.jks.enc
+            git commit -m "Add locked signing key [skip ci]"
+            git push
+          fi
+
+      - name: Unlock signing key
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          printf %s "$SIGNING_PASSWORD" | openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -in primodl.jks.enc -out app/primodl.jks -pass stdin || { echo "SIGNING_PASSWORD does not unlock primodl.jks.enc"; exit 1; }
+
+      - name: Read version
+        id: v
+        run: echo "version=$(cat version.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk PrimoDownloader.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrimoDownloader
+          path: PrimoDownloader.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: PRIMO Downloader ${{ steps.v.outputs.version }}
+          body: PRIMO Downloader ${{ steps.v.outputs.version }} (build ${{ github.run_number }})
+          files: PrimoDownloader.apk
+          make_latest: true
