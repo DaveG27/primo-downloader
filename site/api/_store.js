@@ -2,6 +2,18 @@ import { put, head } from '@vercel/blob';
 
 export const CODE_RE = /^\d{4,8}$/;
 
+// File types people paste by mistake instead of a full link (e.g. "app-latest.apk").
+const FILE_EXT = /^(apk|apks|xapk|obb|zip|rar|7z|exe|msi|bin|img|iso|mp4|mkv|avi|mov|mp3|m3u|m3u8|jpg|jpeg|png|gif|webp|pdf|txt|json|xml|html?)$/i;
+
+export function okHost(h) {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true; // IP address
+  const parts = h.split('.');
+  if (parts.length < 2 || parts.some((p) => !p)) return false;
+  const tld = parts[parts.length - 1];
+  if (!/^([a-z]{2,24}|xn--[a-z0-9-]+)$/i.test(tld)) return false;
+  return !FILE_EXT.test(tld);
+}
+
 export function cleanUrl(raw) {
   let s = String(raw || '').trim();
   if (!s) return null;
@@ -9,7 +21,7 @@ export function cleanUrl(raw) {
   let u;
   try { u = new URL(s); } catch { return null; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-  if (!u.hostname.includes('.') && u.hostname !== 'localhost') return null;
+  if (!okHost(u.hostname)) return null;
   const out = u.toString();
   return out.length > 2000 ? null : out;
 }

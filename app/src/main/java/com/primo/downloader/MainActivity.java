@@ -116,10 +116,13 @@ public class MainActivity extends Activity {
                     JSONObject r = Net.resolve(in);
                     url = r.optString("url", "");
                     title = r.optString("name", "");
+                    if (Net.fixUrl(url) == null) throw new Exception("Code " + in + " has an incomplete link (" + url + "). Make a new code with the full address.");
                     Store.addHistory(this, in, title.isEmpty() ? "Code " + in : title, url);
                 } else {
                     url = Net.fixUrl(in);
-                    if (url == null) throw new Exception("Enter a number code or a web address");
+                    if (url == null) throw new Exception(in.matches("(?i).*\\.(apk|zip|mp4|mkv|exe)/?$") && !in.contains("/")
+                            ? "That's just a file name. Enter the full link, starting with https://"
+                            : "Enter a number code or a full web address");
                     Store.addHistory(this, url, "", url);
                 }
                 status("Connecting…");

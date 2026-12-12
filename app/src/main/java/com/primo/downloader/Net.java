@@ -25,9 +25,23 @@ final class Net {
         if (!low.startsWith("http://") && !low.startsWith("https://")) return null;
         try {
             URL u = new URL(s);
-            if (u.getHost() == null || !u.getHost().contains(".")) return null;
+            if (!okHost(u.getHost())) return null;
         } catch (Exception e) { return null; }
         return s;
+    }
+
+    // File types people type by mistake instead of a full link (e.g. "app-latest.apk").
+    private static final String FILE_EXT = "(?i)(apk|apks|xapk|obb|zip|rar|7z|exe|msi|bin|img|iso|mp4|mkv|avi|mov|mp3|m3u|m3u8|jpg|jpeg|png|gif|webp|pdf|txt|json|xml|html?)";
+
+    static boolean okHost(String h) {
+        if (h == null) return false;
+        if (h.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return true;
+        String[] parts = h.split("\\.", -1);
+        if (parts.length < 2) return false;
+        for (String p : parts) if (p.isEmpty()) return false;
+        String tld = parts[parts.length - 1];
+        if (!tld.matches("(?i)([a-z]{2,24}|xn--[a-z0-9-]+)")) return false;
+        return !tld.matches(FILE_EXT);
     }
 
     static String get(String url) throws IOException {

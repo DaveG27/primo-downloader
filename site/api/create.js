@@ -25,7 +25,7 @@ export default async function handler(req, res) {
 
   if (body.website) return res.status(400).json({ error: 'Bad request' }); // bot trap field
   const url = cleanUrl(body.url);
-  if (!url) return res.status(400).json({ error: 'That doesn’t look like a web link' });
+  if (!url) return res.status(400).json({ error: 'That isn’t a full web link. Copy the whole address, starting with https://' });
   const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
 
   try {
