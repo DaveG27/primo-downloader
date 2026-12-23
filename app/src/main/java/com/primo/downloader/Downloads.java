@@ -151,18 +151,31 @@ final class Downloads {
             j.name = target.getName();
             j.total = d.getContentLength();
             part = new File(target.getPath() + ".part");
-            InputStream in = d.getInputStream();
-            OutputStream out = new FileOutputStream(part);
-            byte[] buf = new byte[65536]; int n;
-            long last = 0;
-            while ((n = in.read(buf)) > 0) {
-                if (j.cancel) break;
-                out.write(buf, 0, n);
-                j.done += n;
-                long now = System.currentTimeMillis();
-                if (now - last > 250) { last = now; changed(); }
+            byte[] buf = new byte[65536];
+            long[] last = {0};
+            int tries = 0;
+            while (true) {
+                try {
+                    copy(d, part, j.done > 0, j, buf, last);
+                    if (j.cancel || j.total <= 0 || j.done >= j.total) break; // finished (size unknown: take what came)
+                    throw new java.io.IOException("Connection dropped");
+                } catch (java.io.IOException drop) {
+                    // The connection dropped part-way (common on box Wi-Fi): carry on from where it stopped
+                    // instead of starting again, asking the server for just the rest. Up to 6 tries.
+                    if (j.cancel || ++tries > 6) throw drop;
+                    d.disconnect();
+                    try { Thread.sleep(1500L * tries); } catch (InterruptedException ie) { throw drop; }
+                    d = (HttpURLConnection) new URL(cur).openConnection();
+                    d.setInstanceFollowRedirects(true);
+                    d.setConnectTimeout(20000); d.setReadTimeout(60000);
+                    d.setRequestProperty("User-Agent", Net.UA);
+                    if (cookie != null && !cookie.isEmpty()) d.setRequestProperty("Cookie", cookie);
+                    if (j.done > 0) d.setRequestProperty("Range", "bytes=" + j.done + "-");
+                    int rc = d.getResponseCode();
+                    if (rc == 200) { j.done = 0; changed(); }      // server can't resume: start the file again
+                    else if (rc != 206) throw new java.io.IOException("Server said " + rc);
+                }
             }
-            out.close(); in.close();
             if (j.cancel) {
                 part.delete();
                 j.state = "cancelled";
@@ -188,6 +201,20 @@ final class Downloads {
             changed();
         } finally {
             if (d != null) d.disconnect();
+        }
+    }
+
+    /** Copies the response body into [part] (appending when resuming), updating progress as it goes. */
+    private static void copy(HttpURLConnection d, File part, boolean append, Job j, byte[] buf, long[] last) throws java.io.IOException {
+        try (InputStream in = d.getInputStream(); OutputStream out = new FileOutputStream(part, append)) {
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                if (j.cancel) break;
+                out.write(buf, 0, n);
+                j.done += n;
+                long now = System.currentTimeMillis();
+                if (now - last[0] > 250) { last[0] = now; changed(); }
+            }
         }
     }
 
